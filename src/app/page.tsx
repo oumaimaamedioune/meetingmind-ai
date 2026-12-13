@@ -61,7 +61,7 @@ export default function HomePage() {
               Se connecter
             </Link>
             <Link className="btn" href="/signup">
-              Commencer  <ArrowRight size={16} />
+              Commencer gratuitement <ArrowRight size={16} />
             </Link>
           </div>
         </header>
@@ -80,7 +80,7 @@ export default function HomePage() {
             </p>
             <div className="hero-actions">
               <Link className="btn" href="/signup">
-                Commencer  <ArrowRight size={16} />
+                Commencer gratuitement <ArrowRight size={16} />
               </Link>
               <a className="btn btn-outline" href="#etapes">
                 Comment ça marche

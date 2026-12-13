@@ -6,14 +6,20 @@ import {
   CloudUpload,
   FileAudio,
   FileText,
-  Pencil,
+  LoaderCircle,
   Sparkles,
-  SquareCheck,
   Trash2,
   Video,
 } from 'lucide-react';
+import ResultsPanel from '@/components/ResultsPanel';
+import { createClient } from '@/lib/supabase/client';
+import { todayISO } from '@/lib/format';
+import type { AnalysisResult, SourceType } from '@/lib/types';
 
-const MAX_MB = 100;
+// Doit rester inférieur ou égal à MAX_UPLOAD_MB du service FastAPI et à la limite de l'hébergeur.
+const MAX_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB) || 50;
+const AI_URL = (process.env.NEXT_PUBLIC_AI_SERVICE_URL || 'http://localhost:8000').replace(/\/$/, '');
+const ANALYSIS_TIMEOUT_MS = 5 * 60 * 1000;
 const ALLOWED = ['mp4', 'mp3', 'wav', 'txt'];
 
 function extensionOf(name: string) {
@@ -22,6 +28,21 @@ function extensionOf(name: string) {
 
 function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function sourceTypeOf(ext: string): SourceType {
+  if (ext === 'mp4') return 'video';
+  if (ext === 'txt') return 'text';
+  return 'audio';
+}
+
+function httpErrorMessage(status: number, detail: unknown): string {
+  if (typeof detail === 'string' && detail) return detail;
+  if (status === 401) return 'Votre session a expiré. Reconnectez-vous puis réessayez.';
+  if (status === 403) return "Votre compte n'est rattaché à aucune entreprise.";
+  if (status === 413) return 'Fichier trop volumineux pour le service d\'analyse.';
+  if (status === 429) return "Trop d'analyses en peu de temps. Réessayez plus tard.";
+  return "Le service d'analyse a rencontré un problème. Réessayez dans un instant.";
 }
 
 function FileIcon({ ext }: { ext: string }) {
@@ -35,7 +56,8 @@ export default function MeetingWorkspace() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [tab, setTab] = useState<'resume' | 'taches'>('resume');
+  const [loading, setLoading] = useState(false);
+  const [analysis, setAnalysis] = useState<{ id: number; result: AnalysisResult; fileName: string; ext: string } | null>(null);
 
   function pick(candidate: File | undefined) {
     if (!candidate) return;
@@ -61,6 +83,62 @@ export default function MeetingWorkspace() {
     setFile(null);
     setError(null);
     if (inputRef.current) inputRef.current.value = '';
+  }
+
+  function reset() {
+    clear();
+    setAnalysis(null);
+  }
+
+  async function analyze() {
+    if (!file || loading) return;
+    setLoading(true);
+    setError(null);
+    setAnalysis(null);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANALYSIS_TIMEOUT_MS);
+    try {
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      if (!session) {
+        setError('Votre session a expiré. Reconnectez-vous puis réessayez.');
+        return;
+      }
+
+      const body = new FormData();
+      body.append('file', file);
+      body.append('date_reunion', todayISO());
+
+      const response = await fetch(`${AI_URL}/analyze`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        setError(httpErrorMessage(response.status, payload?.detail));
+        return;
+      }
+      setAnalysis({
+        id: Date.now(),
+        result: (await response.json()) as AnalysisResult,
+        fileName: file.name,
+        ext: extensionOf(file.name),
+      });
+    } catch (e) {
+      setError(
+        e instanceof DOMException && e.name === 'AbortError'
+          ? "L'analyse a pris trop de temps. Essayez avec un fichier plus court."
+          : "Impossible de joindre le service d'analyse. Vérifiez qu'il est démarré.",
+      );
+    } finally {
+      clearTimeout(timer);
+      setLoading(false);
+    }
   }
 
   return (
@@ -133,98 +211,27 @@ export default function MeetingWorkspace() {
           type="button"
           className="btn btn-block"
           style={{ marginTop: 14 }}
-          disabled
-          title="L'analyse par IA sera activée à l'étape suivante du projet"
+          disabled={!file || loading}
+          onClick={analyze}
         >
-          <Sparkles size={18} /> Analyser la réunion
+          {loading ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
+          {loading ? 'Analyse en cours…' : 'Analyser la réunion'}
         </button>
         <p className="hint" style={{ textAlign: 'center', marginTop: 8, marginBottom: 0 }}>
-          L'analyse par IA arrive à la prochaine étape.
+          {file ? "L'IA ne retient que ce qui est dit dans la réunion." : 'Choisissez un fichier pour commencer.'}
         </p>
       </section>
 
       {/* ---------- 2. Résultats : Résumé / Tâches ---------- */}
-      <section className="card">
-        <div className="result-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'resume'}
-            className={`tab ${tab === 'resume' ? 'active' : ''}`}
-            onClick={() => setTab('resume')}
-          >
-            <FileText size={18} /> Résumé
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'taches'}
-            className={`tab ${tab === 'taches' ? 'active' : ''}`}
-            onClick={() => setTab('taches')}
-          >
-            <SquareCheck size={18} /> Tâches
-          </button>
-          <span className="spacer" />
-          <button type="button" className="btn btn-ghost" disabled title="Disponible après l'analyse d'une réunion">
-            <Pencil size={16} /> Modifier
-          </button>
-        </div>
-
-        {tab === 'resume' ? (
-          <>
-            <div className="summary-box">
-              <div className="icon-circle">
-                <FileText size={24} />
-              </div>
-              <div>
-                <h3>Résumé de la réunion</h3>
-                <p className="hint" style={{ margin: 0 }}>
-                  Le résumé généré par l'IA apparaîtra ici après l'analyse d'une réunion.
-                </p>
-              </div>
-            </div>
-
-            <h3 className="block-title">
-              <span className="dot dot-violet">
-                <CircleCheck size={16} />
-              </span>
-              Décisions prises
-            </h3>
-            <div className="placeholder-line">Aucune décision pour l'instant.</div>
-          </>
-        ) : (
-          <>
-            <h3 className="block-title" style={{ marginTop: 0 }}>
-              <span className="dot dot-green">
-                <CircleCheck size={16} />
-              </span>
-              Tâches à réaliser
-            </h3>
-            <div className="table-scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Responsable</th>
-                    <th>Échéance</th>
-                    <th>Extrait</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={4} style={{ color: 'var(--muted)', padding: '22px 10px' }}>
-                      Aucune tâche pour l'instant. Elles seront extraites automatiquement de vos réunions.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="hint" style={{ marginTop: 12 }}>
-              Un responsable ou une échéance non mentionnés dans la réunion resteront vides.
-            </p>
-          </>
-        )}
-      </section>
+      <ResultsPanel
+        key={analysis?.id ?? 'empty'}
+        analysis={analysis?.result ?? null}
+        loading={loading}
+        fileName={analysis?.fileName ?? ''}
+        sourceType={sourceTypeOf(analysis?.ext ?? '')}
+        meetingDate={todayISO()}
+        onReset={reset}
+      />
     </div>
   );
 }

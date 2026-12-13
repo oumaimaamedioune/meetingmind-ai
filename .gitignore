@@ -8,3 +8,16 @@ next-env.d.ts
 *.tsbuildinfo
 .DS_Store
 .vercel
+
+# Python (ai-service)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+ai-service/.env
+ai-service/evaluation/mlflow.db
+ai-service/evaluation/results/
+mlruns/

@@ -2,7 +2,7 @@
 
 Assistant intelligent de gestion des réunions (application SaaS) : à partir d'une vidéo ou d'une transcription de réunion, l'application génère un résumé, extrait les décisions, les tâches, les responsables et les échéances, puis permet de les valider et de les suivre.
 
-> **État d'avancement** : étape 1 terminée (authentification, entreprises, invitations, isolation des données). Voir la [feuille de route](#feuille-de-route).
+> **État d'avancement** : étape 1 terminée (authentification, entreprises, invitations, isolation des données) ; service d'analyse FastAPI (`ai-service/`), CI GitHub Actions, Sonar, Docker et k6 prêts ; branchement de l'interface en cours. Voir la [feuille de route](#feuille-de-route).
 
 ## Fonctionnalités
 
@@ -118,3 +118,10 @@ src/app/dashboard          Espace privé (réunions, équipe)
 ## Captures d'écran
 
 À ajouter ici (page d'accueil, inscription, équipe, résumé, tâches).
+
+
+## Service d'analyse, qualité et DevOps
+- `ai-service/` : API FastAPI (voir son README). 
+- `.github/workflows/ci.yml` : typecheck + build Next.js, Ruff + pytest, image Docker + test k6, analyse SonarQube Cloud (secret `SONAR_TOKEN`).
+- `.github/workflows/keep-supabase-alive.yml` : évite la mise en pause du projet Supabase gratuit (secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+- `supabase/step2_meetings.sql` : tables `meetings`, `decisions`, `tasks` avec RLS par entreprise.

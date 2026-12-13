@@ -1,0 +1,9 @@
+Sara : Bonjour à tous, merci d'être là. On fait le point sur le lancement de l'application MeetingMind.
+Youssef : Côté interface, les pages de connexion et d'inscription sont terminées. Il reste le tableau de bord.
+Sara : Très bien. Nous avons décidé de lancer la version de démonstration le 15 janvier 2027.
+Salma : Pour les tests, je dois écrire les tests automatiques de l'API avant le 11 décembre 2026.
+Sara : D'accord. Youssef, tu t'occupes du déploiement sur Vercel d'ici le 18 décembre 2026.
+Youssef : Oui, je m'en charge.
+Sara : On a aussi décidé de garder Supabase pour l'authentification et la base de données.
+Salma : Il faudrait aussi penser à préparer la présentation, mais on n'a pas encore choisi qui s'en occupe.
+Sara : On en reparle à la prochaine réunion. Merci à tous.

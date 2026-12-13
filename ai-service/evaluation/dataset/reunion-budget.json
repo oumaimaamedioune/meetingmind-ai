@@ -1,0 +1,27 @@
+{
+  "id": "reunion-budget",
+  "date_reunion": "2027-01-05",
+  "transcription": "Karim : Bonjour, ordre du jour : le budget du trimestre et le recrutement.\nNadia : Le budget formation est trop élevé, nous avons décidé de le réduire de moitié.\nKarim : Très bien. Nadia, tu t'occupes de la mise à jour du tableau budgétaire d'ici le 20 janvier.\nAmine : Je dois contacter trois candidats pour le poste de développeur avant le 15 janvier.\nKarim : Il faudrait aussi penser à réserver une salle pour les entretiens.\nNadia : On verra plus tard pour les vacances d'été, rien n'est décidé là-dessus.\n",
+  "reference": {
+    "decisions": [
+      "réduire de moitié le budget formation"
+    ],
+    "taches": [
+      {
+        "description": "mise à jour du tableau budgétaire",
+        "responsable": "Nadia",
+        "echeance": "2027-01-20"
+      },
+      {
+        "description": "contacter trois candidats pour le poste de développeur",
+        "responsable": "Amine",
+        "echeance": "2027-01-15"
+      },
+      {
+        "description": "réserver une salle pour les entretiens",
+        "responsable": null,
+        "echeance": null
+      }
+    ]
+  }
+}

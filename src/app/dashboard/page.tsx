@@ -1,8 +1,19 @@
 import Link from 'next/link';
 import { ArrowRight, ChartColumn, CircleCheck, Sparkles, Video } from 'lucide-react';
 import MeetingWorkspace from '@/components/MeetingWorkspace';
+import { createClient } from '@/lib/supabase/server';
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const supabase = await createClient();
+  const [{ count: meetingCount }, { count: taskCount }, { count: doneCount }] = await Promise.all([
+    supabase.from('meetings').select('id', { count: 'exact', head: true }),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('status', 'done'),
+  ]);
+  const meetings = meetingCount ?? 0;
+  const tasks = taskCount ?? 0;
+  const completion = tasks > 0 ? `${Math.round(((doneCount ?? 0) / tasks) * 100)} %` : '—';
+
   return (
     <>
       <section className="banner">
@@ -36,7 +47,7 @@ export default function DashboardPage() {
               <Video size={22} />
             </div>
             <div>
-              <b>0</b>
+              <b>{meetings}</b>
               <span>Réunions analysées</span>
             </div>
           </div>
@@ -45,7 +56,7 @@ export default function DashboardPage() {
               <CircleCheck size={22} />
             </div>
             <div>
-              <b>0</b>
+              <b>{tasks}</b>
               <span>Tâches créées</span>
             </div>
           </div>
@@ -54,7 +65,7 @@ export default function DashboardPage() {
               <ChartColumn size={22} />
             </div>
             <div>
-              <b>—</b>
+              <b>{completion}</b>
               <span>Taux de complétion</span>
             </div>
           </div>
