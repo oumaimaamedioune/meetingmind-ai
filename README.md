@@ -122,6 +122,7 @@ src/app/dashboard          Espace privé (réunions, équipe)
 
 ## Service d'analyse, qualité et DevOps
 - `ai-service/` : API FastAPI (voir son README). 
-- `.github/workflows/ci.yml` : typecheck + build Next.js, Ruff + pytest, image Docker + test k6, analyse SonarQube Cloud (secret `SONAR_TOKEN`).
+- `.github/workflows/ci.yml` : typecheck + build Next.js, Ruff + pytest, image Docker + tests de charge k6 et JMeter, analyse SonarQube Cloud (secret `SONAR_TOKEN`).
 - `.github/workflows/keep-supabase-alive.yml` : évite la mise en pause du projet Supabase gratuit (secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+- `docker-compose.yml` + `monitoring/` : service d'analyse, Prometheus et Grafana (tableau de bord « MeetingMind AI » préinstallé) en une commande : `docker compose up --build`.
 - `supabase/step2_meetings.sql` : tables `meetings`, `decisions`, `tasks` avec RLS par entreprise.

@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -89,11 +91,13 @@ def test_ensure_ffmpeg_uses_configured_dir(tmp_path, monkeypatch):
 
     from app import media
 
+    suffix = ".exe" if os.name == "nt" else ""  # sous Windows, un programme doit finir par .exe
     for name in ("ffmpeg", "ffprobe"):
-        exe = tmp_path / name
+        exe = tmp_path / f"{name}{suffix}"
         exe.write_text("#!/bin/sh\n")
         exe.chmod(0o755)
     monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)  # ignore un vrai ffmpeg installé avec winget
     assert not media.ffmpeg_available()
     assert media.ensure_ffmpeg(str(tmp_path)) == str(tmp_path)
     assert shutil.which("ffmpeg") is not None

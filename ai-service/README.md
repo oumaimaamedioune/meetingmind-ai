@@ -16,6 +16,7 @@ FFmpeg doit être installé (`ffmpeg -version`). Sans clé Gemini, tester avec `
 | Route | Rôle |
 |---|---|
 | `GET /health` | état du service |
+| `GET /metrics` | métriques Prometheus (jeton optionnel : `METRICS_TOKEN`, coupable : `METRICS_ENABLED=false`) |
 | `POST /analyze/text` | JSON `{transcription, date_reunion?}` |
 | `POST /analyze` | fichier (multipart) + `date_reunion?` |
 
@@ -31,6 +32,22 @@ pytest                                       # tests + couverture (coverage.xml 
 LLM_BACKEND=fake REQUIRE_AUTH=false RATE_LIMIT_PER_HOUR=0 uvicorn app.main:app --port 8000
 k6 run loadtest/k6-analyze-text.js
 ```
+## Test de charge (JMeter)
+Même scénario que k6, avec un rapport HTML (JMeter 5.6 et Java 17 requis) :
+```bash
+jmeter -n -t loadtest/jmeter-analyze-text.jmx -l results.jtl -e -o rapport-jmeter
+python loadtest/check_jmeter.py results.jtl --max-error-rate 0.01 --max-p95-ms 500
+```
+Paramètres : `-Jhost=… -Jport=… -Jusers=20 -Jramp=20 -Jduration=60`. Le rapport s'ouvre avec `rapport-jmeter/index.html`.
+La CI exécute ce test et conserve le rapport (artefact `rapport-jmeter`).
+
+## Monitoring (Prometheus + Grafana)
+Le service expose `/metrics` : requêtes et durées par route, requêtes en cours, analyses par type de fichier,
+durée de chaque étape (extraction audio, transcription, analyse), éléments rejetés par les garde-fous.
+Depuis la racine du projet : `docker compose up --build`, puis Grafana sur http://localhost:3001
+(tableau de bord « MeetingMind AI »), Prometheus sur http://localhost:9090. Lancer un test de charge
+pendant ce temps fait bouger les courbes.
+
 ## Évaluation et MLflow
 ```bash
 python -m evaluation.evaluate                          # IA simulée

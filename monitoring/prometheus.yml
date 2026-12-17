@@ -1,0 +1,9 @@
+# Prometheus interroge le service toutes les 5 secondes (valeur courte pour la démonstration).
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: meetingmind-ai
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ai-service:8000"]

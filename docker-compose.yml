@@ -1,0 +1,56 @@
+# Service d'analyse + monitoring (Prometheus + Grafana), en une commande :
+#     docker compose up --build
+#
+# - service d'analyse : http://localhost:8000   (documentation : /docs, métriques : /metrics)
+# - Prometheus        : http://localhost:9090
+# - Grafana           : http://localhost:3001   (tableau de bord « MeetingMind AI » déjà installé)
+#
+# Par défaut l'IA est SIMULÉE (aucune clé, aucun quota) et la connexion n'est pas exigée :
+# c'est le mode adapté aux tests de charge. Pour utiliser Gemini, créez un fichier .env
+# à côté de ce fichier avec LLM_BACKEND=gemini, GEMINI_API_KEY=..., REQUIRE_AUTH=true,
+# SUPABASE_URL=... et SUPABASE_ANON_KEY=... (clé publique uniquement).
+#
+# Pensez à arrêter `run.bat` avant : les deux utilisent le port 8000.
+name: meetingmind
+
+services:
+  ai-service:
+    build: ./ai-service
+    environment:
+      LLM_BACKEND: ${LLM_BACKEND:-fake}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
+      REQUIRE_AUTH: ${REQUIRE_AUTH:-false}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      RATE_LIMIT_PER_HOUR: ${RATE_LIMIT_PER_HOUR:-0}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      ai-service:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # Lecture publique du tableau de bord (accessible seulement depuis cet ordinateur).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/meetingmind.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus

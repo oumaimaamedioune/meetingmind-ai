@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Sous Windows, le service retrouve tout seul une installation faite avec winget.
     ffmpeg_dir: str = ""
 
+    # Monitoring : /metrics (Prometheus). Si METRICS_TOKEN est défini, il faut l'envoyer
+    # dans l'en-tête « Authorization: Bearer <jeton> ». Mettre METRICS_ENABLED=false pour le couper.
+    metrics_enabled: bool = True
+    metrics_token: str = ""
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]

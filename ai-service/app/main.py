@@ -1,6 +1,8 @@
 """Service FastAPI de MeetingMind AI : transforme une réunion en compte rendu structuré."""
 
+import secrets
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -8,7 +10,7 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app.auth import AuthUser, current_user
 from app.config import Settings
@@ -16,6 +18,7 @@ from app.errors import ApiError
 from app.guards import valid_iso_date
 from app.llm import LLM, build_llm
 from app.media import ensure_ffmpeg, ffmpeg_available
+from app.metrics import Metrics
 from app.pipeline import analyze_media, analyze_text, read_text_file
 from app.ratelimit import SlidingWindowLimiter
 from app.schemas import AnalysisResponse, TextRequest
@@ -53,17 +56,34 @@ async def health() -> dict[str, str | bool]:
     return {"status": "ok", "version": __version__, "ffmpeg": ffmpeg_available()}
 
 
+@router.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request) -> Response:
+    """Métriques au format Prometheus (lues par Prometheus, affichées par Grafana)."""
+    settings: Settings = request.app.state.settings
+    if not settings.metrics_enabled:
+        raise ApiError(404, "Not Found")
+    if settings.metrics_token:
+        expected = f"Bearer {settings.metrics_token}"
+        given = request.headers.get("authorization", "")
+        if not secrets.compare_digest(given.encode(), expected.encode()):
+            raise ApiError(401, "Jeton de métriques invalide.")
+    body, content_type = request.app.state.metrics.render()
+    return Response(content=body, media_type=content_type)
+
+
 @router.post("/analyze/text", response_model=AnalysisResponse)
 async def analyze_from_text(
     body: TextRequest, request: Request, user: Annotated[AuthUser, Depends(current_user)]
 ) -> AnalysisResponse:
     request.app.state.limiter.check(user.id)
-    return await analyze_text(
+    response = await analyze_text(
         body.transcription,
         request.app.state.llm,
         request.app.state.settings,
         _check_date(body.date_reunion),
     )
+    request.app.state.metrics.observe_analysis("texte", response)
+    return response
 
 
 @router.post("/analyze", response_model=AnalysisResponse)
@@ -89,8 +109,11 @@ async def analyze_from_file(
         await _save_upload(file, source, settings.max_upload_bytes)
 
         if extension == ".txt":
-            return await analyze_text(read_text_file(source), llm, settings, meeting_date)
-        return await analyze_media(source, workdir, llm, settings, meeting_date)
+            response = await analyze_text(read_text_file(source), llm, settings, meeting_date)
+        else:
+            response = await analyze_media(source, workdir, llm, settings, meeting_date)
+        request.app.state.metrics.observe_analysis(extension.lstrip("."), response)
+        return response
 
 
 def create_app(settings: Settings | None = None, llm: LLM | None = None) -> FastAPI:
@@ -111,6 +134,25 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     app = FastAPI(title="MeetingMind AI service", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.state.limiter = SlidingWindowLimiter(settings.rate_limit_per_hour, 3600)
+    app.state.metrics = metrics = Metrics()
+
+    @app.middleware("http")
+    async def instrument(request: Request, call_next):
+        if request.url.path == "/metrics":  # on ne mesure pas la lecture des métriques elles-mêmes
+            return await call_next(request)
+        metrics.in_progress.inc()
+        started = time.perf_counter()
+        status = 500  # si une exception non gérée remonte
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            path = route.path if route else "inconnue"  # jamais l'adresse brute : peu de séries
+            metrics.http_requests.labels(request.method, path, str(status)).inc()
+            metrics.http_duration.labels(request.method, path).observe(time.perf_counter() - started)
+            metrics.in_progress.dec()
 
     app.add_middleware(
         CORSMiddleware,
