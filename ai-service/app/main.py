@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+import anyio
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,12 +41,12 @@ def _check_date(value: str | None) -> str | None:
 
 async def _save_upload(upload: UploadFile, dest: Path, max_bytes: int) -> None:
     size = 0
-    with dest.open("wb") as out:
+    async with await anyio.open_file(dest, "wb") as out:
         while chunk := await upload.read(CHUNK):
             size += len(chunk)
             if size > max_bytes:
                 raise ApiError(413, f"Fichier trop volumineux (maximum {max_bytes // CHUNK} Mo).")
-            out.write(chunk)
+            await out.write(chunk)
     if size == 0:
         raise ApiError(422, "Le fichier est vide.")
 

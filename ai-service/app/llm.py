@@ -110,7 +110,7 @@ _MONTHS = {
     "décembre": 12, "decembre": 12,
 }  # fmt: skip
 _DATE_IN_TEXT = re.compile(r"(\d{1,2})\s+(" + "|".join(_MONTHS) + r")(?:\s+(\d{4}))?", re.IGNORECASE)
-_SPEAKER = re.compile(r"^\s*([^:\n]{1,40}?)\s*:\s*(.+)$")
+_SPEAKER = re.compile(r"^([^:\n]{1,40}):(.+)$")
 
 
 class FakeLLM:
@@ -147,12 +147,12 @@ class FakeLLM:
                 continue
             who, text = speaker.group(1).strip(), speaker.group(2).strip()
 
-            if re.search(r"\b(décidé|décidons|décidé)\b", text, re.IGNORECASE):
+            if re.search(r"\b(?:décidé|décidons)\b", text, re.IGNORECASE):
                 decisions.append(Decision(texte=text.rstrip("."), extrait=text))
 
             own = re.search(r"\bje dois (.+?)(?: avant| d'ici|\.|$)", text, re.IGNORECASE)
             other = re.search(
-                r"(\w+), tu t'occupes (?:du |de la |de l'|des |de )(.+?)(?: d'ici| avant|\.|$)",
+                r"\b(\w+), tu t'occupes (?:du |de la |de l'|des |de )(.+?)(?: d'ici| avant|\.|$)",
                 text,
                 re.IGNORECASE,
             )

@@ -1,5 +1,7 @@
 import { requireUser } from '@/lib/auth';
 
+const ROW_HEAD = { color: 'var(--muted)', fontWeight: 400, fontSize: 14, background: 'transparent' } as const;
+
 export default async function SettingsPage() {
   const { profile, companyName } = await requireUser();
 
@@ -14,19 +16,19 @@ export default async function SettingsPage() {
         <table className="table">
           <tbody>
             <tr>
-              <td style={{ color: 'var(--muted)', width: 150 }}>Nom</td>
+              <th scope="row" style={{ ...ROW_HEAD, width: 150 }}>Nom</th>
               <td>{profile.full_name ?? '—'}</td>
             </tr>
             <tr>
-              <td style={{ color: 'var(--muted)' }}>Email</td>
+              <th scope="row" style={ROW_HEAD}>Email</th>
               <td>{profile.email}</td>
             </tr>
             <tr>
-              <td style={{ color: 'var(--muted)' }}>Entreprise</td>
+              <th scope="row" style={ROW_HEAD}>Entreprise</th>
               <td>{companyName}</td>
             </tr>
             <tr>
-              <td style={{ color: 'var(--muted)' }}>Rôle</td>
+              <th scope="row" style={{ ...ROW_HEAD, borderBottom: 'none' }}>Rôle</th>
               <td>
                 <span className="badge">{profile.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
               </td>
