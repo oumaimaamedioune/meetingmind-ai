@@ -98,6 +98,27 @@ jobs:
       - if: failure()
         run: docker logs api
 
+  publish-image:
+    name: Publier l'image Docker (GitHub Container Registry)
+    runs-on: ubuntu-latest
+    needs: docker
+    # Uniquement après un push sur main, jamais pour une pull request.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Se connecter à ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Construire et publier
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/meetingmind-ai-service"
+          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" ai-service
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+          echo "Image publiée : $IMAGE:latest"
+
   sonar:
     name: Analyse SonarQube Cloud
     runs-on: ubuntu-latest
